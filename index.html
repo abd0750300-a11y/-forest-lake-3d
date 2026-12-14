@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
-  <title>غابة 3D - بحيرة وأسماك وأحجار</title>
+  <title>غابة 3D - بحيرة وأسماك وأحجار وضفادع</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; touch-action: none; user-select: none; }
     body { overflow: hidden; background: #87ceeb; font-family: sans-serif; }
@@ -430,10 +430,124 @@
       }
     }
 
+    // 7.5 إضافة 10 ضفادع متباعدة في أماكن مختلفة حول الشاطئ والغابة
+    function createFrog() {
+      const frog = new THREE.Group();
+      const bodyMat = new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.5 });
+      const bellyMat = new THREE.MeshStandardMaterial({ color: 0x86efac, roughness: 0.7 });
+      const eyeMat = new THREE.MeshStandardMaterial({ color: 0x111111 });
+      const eyeWhiteMat = new THREE.MeshStandardMaterial({ color: 0xffffff });
+
+      const bodyGeo = new THREE.SphereGeometry(0.32, 14, 12);
+      bodyGeo.scale(1.1, 0.72, 1.35);
+      const body = new THREE.Mesh(bodyGeo, bodyMat);
+      body.position.y = 0.22;
+      body.castShadow = true;
+      frog.add(body);
+
+      const bellyGeo = new THREE.SphereGeometry(0.24, 12, 10);
+      bellyGeo.scale(0.95, 0.45, 1.1);
+      const belly = new THREE.Mesh(bellyGeo, bellyMat);
+      belly.position.set(0, 0.14, -0.03);
+      frog.add(belly);
+
+      // عينان بارزتان للأمام (-Z)
+      const eyeBallGeo = new THREE.SphereGeometry(0.09, 10, 10);
+      const pupilGeo = new THREE.SphereGeometry(0.045, 8, 8);
+
+      const leftEyeBall = new THREE.Mesh(eyeBallGeo, eyeWhiteMat);
+      leftEyeBall.position.set(-0.15, 0.4, -0.22);
+      const leftPupil = new THREE.Mesh(pupilGeo, eyeMat);
+      leftPupil.position.set(-0.15, 0.41, -0.3);
+
+      const rightEyeBall = new THREE.Mesh(eyeBallGeo, eyeWhiteMat);
+      rightEyeBall.position.set(0.15, 0.4, -0.22);
+      const rightPupil = new THREE.Mesh(pupilGeo, eyeMat);
+      rightPupil.position.set(0.15, 0.41, -0.3);
+
+      frog.add(leftEyeBall, leftPupil, rightEyeBall, rightPupil);
+
+      // أرجل خلفية وأمامية
+      const legGeo = new THREE.BoxGeometry(0.11, 0.1, 0.26);
+      const backLeft = new THREE.Mesh(legGeo, bodyMat);
+      backLeft.position.set(-0.28, 0.08, 0.16);
+      backLeft.rotation.y = 0.35;
+
+      const backRight = new THREE.Mesh(legGeo, bodyMat);
+      backRight.position.set(0.28, 0.08, 0.16);
+      backRight.rotation.y = -0.35;
+
+      const frontLegGeo = new THREE.BoxGeometry(0.08, 0.14, 0.12);
+      const frontLeft = new THREE.Mesh(frontLegGeo, bodyMat);
+      frontLeft.position.set(-0.18, 0.07, -0.24);
+
+      const frontRight = new THREE.Mesh(frontLegGeo, bodyMat);
+      frontRight.position.set(0.18, 0.07, -0.24);
+
+      frog.add(backLeft, backRight, frontLeft, frontRight);
+      return frog;
+    }
+
+    const frogs = [];
+    const minFrogSpacing = 22; // مسافة كبيرة تمنع وجود ضفدعين قريبين من بعض
+
+    // أماكن مبدئية مختارة بعناية حول البحيرة وفي الغابة لضمان التباعد
+    const presetFrogSpots = [
+      { x: lakeRadius + 2.2, z: 0 },
+      { x: -(lakeRadius + 2.5), z: 4 },
+      { x: 0, z: -(lakeRadius + 2.4) },
+      { x: 18, z: 22 },
+      { x: -24, z: -26 },
+      { x: 42, z: -28 },
+      { x: -48, z: 36 },
+      { x: 65, z: 48 },
+      { x: -72, z: -55 },
+      { x: 16, z: -78 }
+    ];
+
+    function isFarFromOtherFrogs(x, z) {
+      return frogs.every((f) => Math.hypot(x - f.homeX, z - f.homeZ) >= minFrogSpacing);
+    }
+
+    for (let i = 0; i < 10; i++) {
+      let fx = presetFrogSpots[i].x;
+      let fz = presetFrogSpots[i].z;
+
+      if (!isFarFromOtherFrogs(fx, fz) || colliders.some((c) => Math.hypot(fx - c.x, fz - c.z) < c.r + 1.2)) {
+        for (let tries = 0; tries < 100; tries++) {
+          const candX = (Math.random() - 0.5) * 180;
+          const candZ = (Math.random() - 0.5) * 180;
+          const notOnPlayerStart = Math.hypot(candX - player.position.x, candZ - player.position.z) > 8;
+          const notBlocked = !colliders.some((c) => Math.hypot(candX - c.x, candZ - c.z) < c.r + 1.2);
+          if (notOnPlayerStart && notBlocked && isFarFromOtherFrogs(candX, candZ)) {
+            fx = candX;
+            fz = candZ;
+            break;
+          }
+        }
+      }
+
+      const frogMesh = createFrog();
+      const yaw = Math.random() * Math.PI * 2;
+      frogMesh.position.set(fx, 0, fz);
+      frogMesh.rotation.y = yaw;
+      scene.add(frogMesh);
+
+      frogs.push({
+        mesh: frogMesh,
+        homeX: fx,
+        homeZ: fz,
+        yaw,
+        timer: i * 35,
+        hopVelY: 0,
+        hopSpeed: 0,
+        isHopping: false
+      });
+    }
+
     // 8. نظام الطقس الحقيقي (نهار، ليل، ثلج، ضباب، مطر)
     let currentWeather = "day";
 
-    // جزيئات الثلج
     const snowCount = 1200;
     const snowPositions = new Float32Array(snowCount * 3);
     for (let i = 0; i < snowCount; i++) {
@@ -453,7 +567,6 @@
     snowPoints.visible = false;
     scene.add(snowPoints);
 
-    // قطرات المطر
     const rainCount = 1400;
     const rainPositions = new Float32Array(rainCount * 3);
     for (let i = 0; i < rainCount; i++) {
@@ -506,12 +619,12 @@
         hemiLight.intensity = 0.95;
         sun.color.setHex(0xe2e8f0);
         sun.intensity = 0.7;
-        groundMat.color.setHex(0xf1f5f9); // غطاء ثلجي على الأرض
-        leafMaterials.forEach((m) => m.color.setHex(0xdbeafe)); // ثلج على الأشجار
+        groundMat.color.setHex(0xf1f5f9);
+        leafMaterials.forEach((m) => m.color.setHex(0xdbeafe));
         snowPoints.visible = true;
       } else if (mode === "fog") {
         scene.background = new THREE.Color(0x94a3b8);
-        scene.fog = new THREE.FogExp2(0x94a3b8, 0.045); // ضباب كثيف
+        scene.fog = new THREE.FogExp2(0x94a3b8, 0.045);
         hemiLight.color.setHex(0xcbd5e1);
         hemiLight.groundColor.setHex(0x334155);
         hemiLight.intensity = 0.7;
@@ -527,7 +640,7 @@
         hemiLight.intensity = 0.55;
         sun.color.setHex(0x94a3b8);
         sun.intensity = 0.35;
-        groundMat.color.setHex(0x1f5c28); // عشب داكن مبتل بالمطر
+        groundMat.color.setHex(0x1f5c28);
         leafMaterials.forEach((m) => m.color.setHex(0x14532d));
         rainPoints.visible = true;
       }
@@ -550,7 +663,6 @@
           fsBtn.textContent = "شاشة كاملة";
         }
       } catch (err) {
-        // بعض المتصفحات تمنع Fullscreen أو تحد منه، نحدّث النص بأمان
         fsBtn.textContent = document.fullscreenElement ? "خروج من الشاشة الكاملة" : "شاشة كاملة";
       }
     });
@@ -595,7 +707,7 @@
 
     // 10. تدوير الكاميرا يمين/يسار وفوق/تحت بالسحب على الشاشة
     let camYaw = 0;
-    let camPitch = 0.28; // زاوية الميل للأعلى/الأسفل
+    let camPitch = 0.28;
     let camTouchId = null;
     let lastCamX = 0;
     let lastCamY = 0;
@@ -695,7 +807,7 @@
       return colliders.some((c) => Math.hypot(nx - c.x, nz - c.z) < c.r + 0.45);
     }
 
-    // 12. حلقة الحركة والطقس والرسوم المتحركة
+    // 12. حلقة الحركة والطقس والضفادع والرسوم المتحركة
     let animTime = 0;
 
     function loop() {
@@ -711,6 +823,55 @@
         f.mesh.lookAt(nx, f.depth, nz);
         f.mesh.position.set(nx, f.depth + Math.sin(f.phase * 0.3) * 0.03, nz);
         f.tail.rotation.y = Math.sin(f.phase) * 0.45;
+      }
+
+      // حركة الـ 10 ضفادع (قفز خفيف في نطاق محدود حول مكان كل ضفدع ليبقوا متباعدين)
+      for (const frog of frogs) {
+        frog.timer++;
+        if (!frog.isHopping && frog.timer > 90 + Math.random() * 90) {
+          frog.timer = 0;
+          frog.isHopping = true;
+          frog.hopVelY = 0.14;
+          frog.hopSpeed = 0.05;
+
+          const distFromHome = Math.hypot(frog.mesh.position.x - frog.homeX, frog.mesh.position.z - frog.homeZ);
+          if (distFromHome > 5) {
+            // العودة باتجاه نقطة البداية حتى لا يتجمعوا أو يبتعدوا كثيراً
+            const toHomeX = frog.homeX - frog.mesh.position.x;
+            const toHomeZ = frog.homeZ - frog.mesh.position.z;
+            frog.yaw = Math.atan2(-toHomeX, -toHomeZ);
+          } else {
+            frog.yaw += (Math.random() - 0.5) * 1.4;
+          }
+          frog.mesh.rotation.y = frog.yaw;
+        }
+
+        if (frog.isHopping) {
+          const dirX = -Math.sin(frog.yaw);
+          const dirZ = -Math.cos(frog.yaw);
+          const nextX = frog.mesh.position.x + dirX * frog.hopSpeed;
+          const nextZ = frog.mesh.position.z + dirZ * frog.hopSpeed;
+
+          // التأكد من عدم اقتراب الضفدع من ضفدع آخر بأقل من 14 وحدة
+          const tooCloseToFrog = frogs.some(
+            (other) => other !== frog && Math.hypot(nextX - other.mesh.position.x, nextZ - other.mesh.position.z) < 14
+          );
+
+          if (!tooCloseToFrog && !blocked(nextX, nextZ)) {
+            frog.mesh.position.x = nextX;
+            frog.mesh.position.z = nextZ;
+          }
+
+          frog.mesh.position.y += frog.hopVelY;
+          frog.hopVelY -= 0.012;
+
+          if (frog.mesh.position.y <= 0) {
+            frog.mesh.position.y = 0;
+            frog.hopVelY = 0;
+            frog.hopSpeed = 0;
+            frog.isHopping = false;
+          }
+        }
       }
 
       // حركة الثلج عند اختيار "ثلج"
