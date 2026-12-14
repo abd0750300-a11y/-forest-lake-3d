@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
-  <title>غابة 3D - بحيرة وأسماك وأحجار وضفادع وثعبان وطيور</title>
+  <title>غابة 3D - بحيرة وأسماك وأحجار وضفادع وثعبان وطيور وحشرات ونمر وأسد وبيت خشبي</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; touch-action: none; user-select: none; }
     body { overflow: hidden; background: #87ceeb; font-family: sans-serif; }
@@ -350,8 +350,416 @@
     player.position.set(0, 0, lakeRadius + 6);
     scene.add(player);
 
-    // 7. الغابة المليئة بالأشجار + الأحجار والصخور
+    // إحداثيات وأبعاد البيت الخشبي الكبير المفتوح من الداخل مع مدخل أمامي وسريرين (2 سرير)
+    const housePos = { x: 18, z: lakeRadius + 16 };
+    const houseWidth = 12.6;
+    const houseDepth = 10.6;
+    const wallHeight = 4.2;
+    const wallThickness = 0.45;
+    const doorOpeningWidth = 3.2;
+
     const colliders = [];
+    const wallBoxes = [];
+
+    function addWallBox(minX, maxX, minZ, maxZ) {
+      wallBoxes.push({ minX, maxX, minZ, maxZ });
+    }
+
+    function createBed(blanketColorHex) {
+      const bed = new THREE.Group();
+      const woodMat = new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.85 });
+      const mattressMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.75 });
+      const blanketMat = new THREE.MeshStandardMaterial({ color: blanketColorHex, roughness: 0.8 });
+      const pillowMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.7 });
+
+      const frame = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.35, 3.2), woodMat);
+      frame.position.y = 0.22;
+      frame.castShadow = true;
+      frame.receiveShadow = true;
+      bed.add(frame);
+
+      const headboard = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.15, 0.2), woodMat);
+      headboard.position.set(0, 0.65, -1.5);
+      headboard.castShadow = true;
+      bed.add(headboard);
+
+      const mattress = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.26, 2.95), mattressMat);
+      mattress.position.set(0, 0.52, 0.05);
+      mattress.castShadow = true;
+      bed.add(mattress);
+
+      const blanket = new THREE.Mesh(new THREE.BoxGeometry(1.94, 0.28, 1.95), blanketMat);
+      blanket.position.set(0, 0.53, 0.52);
+      blanket.castShadow = true;
+      bed.add(blanket);
+
+      const pillow = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.16, 0.55), pillowMat);
+      pillow.position.set(0, 0.71, -1.05);
+      pillow.castShadow = true;
+      bed.add(pillow);
+
+      return bed;
+    }
+
+    function createLargeWoodenHouse(x, z) {
+      const house = new THREE.Group();
+
+      const wallMat = new THREE.MeshStandardMaterial({ color: 0x8b5a2b, roughness: 0.85, side: THREE.DoubleSide });
+      const trimMat = new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.9 });
+      const roofMat = new THREE.MeshStandardMaterial({ color: 0x4a2c18, roughness: 0.8 });
+      const floorMat = new THREE.MeshStandardMaterial({ color: 0x7c4d25, roughness: 0.85 });
+      const windowMat = new THREE.MeshStandardMaterial({ color: 0xbae6fd, roughness: 0.2, metalness: 0.1 });
+
+      const floor = new THREE.Mesh(new THREE.BoxGeometry(houseWidth, 0.25, houseDepth), floorMat);
+      floor.position.y = 0.125;
+      floor.receiveShadow = true;
+      house.add(floor);
+
+      const backWall = new THREE.Mesh(
+        new THREE.BoxGeometry(houseWidth, wallHeight, wallThickness),
+        wallMat
+      );
+      backWall.position.set(0, wallHeight / 2 + 0.15, -houseDepth / 2 + wallThickness / 2);
+      backWall.castShadow = true;
+      backWall.receiveShadow = true;
+      house.add(backWall);
+
+      addWallBox(
+        x - houseWidth / 2,
+        x + houseWidth / 2,
+        z - houseDepth / 2,
+        z - houseDepth / 2 + wallThickness
+      );
+
+      const leftWall = new THREE.Mesh(
+        new THREE.BoxGeometry(wallThickness, wallHeight, houseDepth),
+        wallMat
+      );
+      leftWall.position.set(-houseWidth / 2 + wallThickness / 2, wallHeight / 2 + 0.15, 0);
+      leftWall.castShadow = true;
+      leftWall.receiveShadow = true;
+      house.add(leftWall);
+
+      addWallBox(
+        x - houseWidth / 2,
+        x - houseWidth / 2 + wallThickness,
+        z - houseDepth / 2,
+        z + houseDepth / 2
+      );
+
+      const rightWall = new THREE.Mesh(
+        new THREE.BoxGeometry(wallThickness, wallHeight, houseDepth),
+        wallMat
+      );
+      rightWall.position.set(houseWidth / 2 - wallThickness / 2, wallHeight / 2 + 0.15, 0);
+      rightWall.castShadow = true;
+      rightWall.receiveShadow = true;
+      house.add(rightWall);
+
+      addWallBox(
+        x + houseWidth / 2 - wallThickness,
+        x + houseWidth / 2,
+        z - houseDepth / 2,
+        z + houseDepth / 2
+      );
+
+      const sideFrontWidth = (houseWidth - doorOpeningWidth) / 2;
+
+      const frontLeftWall = new THREE.Mesh(
+        new THREE.BoxGeometry(sideFrontWidth, wallHeight, wallThickness),
+        wallMat
+      );
+      frontLeftWall.position.set(
+        -houseWidth / 2 + sideFrontWidth / 2,
+        wallHeight / 2 + 0.15,
+        houseDepth / 2 - wallThickness / 2
+      );
+      frontLeftWall.castShadow = true;
+      frontLeftWall.receiveShadow = true;
+      house.add(frontLeftWall);
+
+      addWallBox(
+        x - houseWidth / 2,
+        x - houseWidth / 2 + sideFrontWidth,
+        z + houseDepth / 2 - wallThickness,
+        z + houseDepth / 2
+      );
+
+      const frontRightWall = new THREE.Mesh(
+        new THREE.BoxGeometry(sideFrontWidth, wallHeight, wallThickness),
+        wallMat
+      );
+      frontRightWall.position.set(
+        houseWidth / 2 - sideFrontWidth / 2,
+        wallHeight / 2 + 0.15,
+        houseDepth / 2 - wallThickness / 2
+      );
+      frontRightWall.castShadow = true;
+      frontRightWall.receiveShadow = true;
+      house.add(frontRightWall);
+
+      addWallBox(
+        x + houseWidth / 2 - sideFrontWidth,
+        x + houseWidth / 2,
+        z + houseDepth / 2 - wallThickness,
+        z + houseDepth / 2
+      );
+
+      const headerHeight = 1.05;
+      const lintel = new THREE.Mesh(
+        new THREE.BoxGeometry(doorOpeningWidth, headerHeight, wallThickness),
+        wallMat
+      );
+      lintel.position.set(0, wallHeight + 0.15 - headerHeight / 2, houseDepth / 2 - wallThickness / 2);
+      lintel.castShadow = true;
+      house.add(lintel);
+
+      const step = new THREE.Mesh(new THREE.BoxGeometry(doorOpeningWidth + 0.6, 0.22, 1.1), trimMat);
+      step.position.set(0, 0.11, houseDepth / 2 + 0.5);
+      step.receiveShadow = true;
+      house.add(step);
+
+      const winFrame1 = new THREE.Mesh(new THREE.BoxGeometry(0.18, 1.4, 1.8), trimMat);
+      winFrame1.position.set(houseWidth / 2 + 0.02, 2.35, 0.8);
+      const winGlass1 = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.15, 1.55), windowMat);
+      winGlass1.position.set(houseWidth / 2 + 0.03, 2.35, 0.8);
+      house.add(winFrame1, winGlass1);
+
+      const roofGeo = new THREE.ConeGeometry(9.6, 3.6, 4);
+      roofGeo.rotateY(Math.PI / 4);
+      const roof = new THREE.Mesh(roofGeo, roofMat);
+      roof.position.y = wallHeight + 1.95;
+      roof.scale.set(1.08, 1, 0.96);
+      roof.castShadow = true;
+      house.add(roof);
+
+      const bed1 = createBed(0x2563eb);
+      bed1.position.set(-3.4, 0.25, -2.1);
+      house.add(bed1);
+
+      const bed2 = createBed(0xdc2626);
+      bed2.position.set(3.4, 0.25, -2.1);
+      house.add(bed2);
+
+      house.position.set(x, 0, z);
+      scene.add(house);
+    }
+
+    createLargeWoodenHouse(housePos.x, housePos.z);
+
+    // 6.9 إنشاء نمر كبير وواقعي + أسد واقعي في منطقة مفتوحة بالخارج
+    const predatorZone = { x: -26, z: lakeRadius + 16, radius: 14 };
+
+    function createRealisticBigCat({ isTiger = false, scale = 1.0 }) {
+      const cat = new THREE.Group();
+
+      const furMat = new THREE.MeshStandardMaterial({
+        color: isTiger ? 0xea6a18 : 0xc89648,
+        roughness: 0.72,
+        metalness: 0.03
+      });
+      const bellyMat = new THREE.MeshStandardMaterial({
+        color: isTiger ? 0xfef3c7 : 0xe6c88a,
+        roughness: 0.8
+      });
+      const stripeMat = new THREE.MeshStandardMaterial({
+        color: 0x181310,
+        roughness: 0.75
+      });
+      const maneMat = new THREE.MeshStandardMaterial({
+        color: 0x5c3616,
+        roughness: 0.92
+      });
+      const eyeMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.2 });
+      const pupilMat = new THREE.MeshStandardMaterial({ color: 0x09090b });
+      const noseMat = new THREE.MeshStandardMaterial({ color: 0x271c19, roughness: 0.5 });
+      const fangMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.3 });
+
+      // الجسم العضلي الطويل
+      const torsoGeo = new THREE.CylinderGeometry(0.48, 0.42, 2.2, 16);
+      torsoGeo.rotateX(Math.PI / 2);
+      torsoGeo.scale(1.05, 0.95, 1.0);
+      const torso = new THREE.Mesh(torsoGeo, furMat);
+      torso.position.set(0, 1.15, 0);
+      torso.castShadow = true;
+      cat.add(torso);
+
+      // الصدر والبطن
+      const chestGeo = new THREE.SphereGeometry(0.52, 16, 14);
+      chestGeo.scale(1.02, 0.98, 1.15);
+      const chest = new THREE.Mesh(chestGeo, furMat);
+      chest.position.set(0, 1.18, -0.75);
+      chest.castShadow = true;
+      cat.add(chest);
+
+      const bellyGeo = new THREE.SphereGeometry(0.42, 14, 12);
+      bellyGeo.scale(0.9, 0.65, 1.6);
+      const belly = new THREE.Mesh(bellyGeo, bellyMat);
+      belly.position.set(0, 0.82, 0.05);
+      cat.add(belly);
+
+      // خطوط النمر الواقعية على الجسم
+      if (isTiger) {
+        for (let i = 0; i < 7; i++) {
+          const zOff = -0.85 + i * 0.28;
+          const stripeGeo = new THREE.BoxGeometry(1.04, 0.52, 0.09);
+          const stripe = new THREE.Mesh(stripeGeo, stripeMat);
+          stripe.position.set(0, 1.24, zOff);
+          cat.add(stripe);
+        }
+      }
+
+      // لبدة الأسد الكثيفة حول الرقبة والكتفين
+      if (!isTiger) {
+        const maneGeo = new THREE.DodecahedronGeometry(0.74, 1);
+        maneGeo.scale(1.08, 1.12, 1.05);
+        const mane = new THREE.Mesh(maneGeo, maneMat);
+        mane.position.set(0, 1.38, -1.05);
+        mane.castShadow = true;
+        cat.add(mane);
+      }
+
+      // الرأس والخطم والأذنان والأنياب
+      const headGroup = new THREE.Group();
+      headGroup.position.set(0, 1.48, -1.35);
+
+      const craniumGeo = new THREE.SphereGeometry(0.42, 18, 16);
+      craniumGeo.scale(1.05, 0.95, 1.15);
+      const cranium = new THREE.Mesh(craniumGeo, furMat);
+      cranium.castShadow = true;
+      headGroup.add(cranium);
+
+      const muzzleGeo = new THREE.BoxGeometry(0.38, 0.28, 0.42);
+      const muzzle = new THREE.Mesh(muzzleGeo, isTiger ? bellyMat : furMat);
+      muzzle.position.set(0, -0.08, -0.38);
+      muzzle.castShadow = true;
+      headGroup.add(muzzle);
+
+      const nose = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.09, 0.1), noseMat);
+      nose.position.set(0, 0.02, -0.58);
+      headGroup.add(nose);
+
+      // أنياب بارزة
+      const fangGeo = new THREE.ConeGeometry(0.028, 0.12, 6);
+      fangGeo.rotateX(Math.PI);
+      const leftFang = new THREE.Mesh(fangGeo, fangMat);
+      leftFang.position.set(-0.11, -0.24, -0.46);
+      const rightFang = new THREE.Mesh(fangGeo, fangMat);
+      rightFang.position.set(0.11, -0.24, -0.46);
+      headGroup.add(leftFang, rightFang);
+
+      // العينان
+      const eyeGeo = new THREE.SphereGeometry(0.055, 10, 10);
+      const pupilGeo = new THREE.SphereGeometry(0.028, 8, 8);
+      const leftEye = new THREE.Mesh(eyeGeo, eyeMat);
+      leftEye.position.set(-0.16, 0.08, -0.34);
+      const leftPupil = new THREE.Mesh(pupilGeo, pupilMat);
+      leftPupil.position.set(-0.17, 0.08, -0.39);
+
+      const rightEye = new THREE.Mesh(eyeGeo, eyeMat);
+      rightEye.position.set(0.16, 0.08, -0.34);
+      const rightPupil = new THREE.Mesh(pupilGeo, pupilMat);
+      rightPupil.position.set(0.17, 0.08, -0.39);
+      headGroup.add(leftEye, leftPupil, rightEye, rightPupil);
+
+      // الأذنان
+      const earGeo = new THREE.ConeGeometry(0.11, 0.2, 8);
+      const leftEar = new THREE.Mesh(earGeo, isTiger ? stripeMat : furMat);
+      leftEar.position.set(-0.26, 0.38, -0.05);
+      leftEar.rotation.z = 0.25;
+      const rightEar = new THREE.Mesh(earGeo, isTiger ? stripeMat : furMat);
+      rightEar.position.set(0.26, 0.38, -0.05);
+      rightEar.rotation.z = -0.25;
+      headGroup.add(leftEar, rightEar);
+
+      cat.add(headGroup);
+
+      // القوائم الأربع المتحركة
+      function makeLeg(xPos, zPos) {
+        const pivot = new THREE.Group();
+        pivot.position.set(xPos, 0.92, zPos);
+
+        const legMesh = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.16, 0.12, 0.92, 12),
+          furMat
+        );
+        legMesh.position.y = -0.46;
+        legMesh.castShadow = true;
+        pivot.add(legMesh);
+
+        const paw = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.11, 0.32), furMat);
+        paw.position.set(0, -0.88, -0.05);
+        paw.castShadow = true;
+        pivot.add(paw);
+
+        return pivot;
+      }
+
+      const frontLeftLeg = makeLeg(-0.34, -0.78);
+      const frontRightLeg = makeLeg(0.34, -0.78);
+      const backLeftLeg = makeLeg(-0.34, 0.82);
+      const backRightLeg = makeLeg(0.34, 0.82);
+      cat.add(frontLeftLeg, frontRightLeg, backLeftLeg, backRightLeg);
+
+      // الذيل الطويل المتحرك
+      const tailPivot = new THREE.Group();
+      tailPivot.position.set(0, 1.25, 1.08);
+      const tailMesh = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.065, 0.04, 1.35, 10),
+        isTiger ? furMat : maneMat
+      );
+      tailMesh.rotation.x = Math.PI * 0.35;
+      tailMesh.position.set(0, -0.18, 0.58);
+      tailMesh.castShadow = true;
+      tailPivot.add(tailMesh);
+      cat.add(tailPivot);
+
+      cat.scale.setScalar(scale);
+      return {
+        mesh: cat,
+        frontLeftLeg,
+        frontRightLeg,
+        backLeftLeg,
+        backRightLeg,
+        tailPivot
+      };
+    }
+
+    // نمر كبير وواقعي + أسد واقعي يتحركان في المنطقة المفتوحة
+    const tiger = createRealisticBigCat({ isTiger: true, scale: 1.32 });
+    tiger.mesh.position.set(predatorZone.x - 3.5, 0, predatorZone.z);
+    tiger.mesh.rotation.y = 0.3;
+    scene.add(tiger.mesh);
+
+    const lion = createRealisticBigCat({ isTiger: false, scale: 1.24 });
+    lion.mesh.position.set(predatorZone.x + 3.5, 0, predatorZone.z - 2.5);
+    lion.mesh.rotation.y = -0.3;
+    scene.add(lion.mesh);
+
+    const bigCats = [
+      {
+        rig: tiger,
+        yaw: 0.3,
+        phase: 0,
+        turnTimer: 0,
+        speed: 0.055,
+        homeX: predatorZone.x,
+        homeZ: predatorZone.z,
+        radius: predatorZone.radius
+      },
+      {
+        rig: lion,
+        yaw: -0.3,
+        phase: 2.5,
+        turnTimer: 55,
+        speed: 0.048,
+        homeX: predatorZone.x,
+        homeZ: predatorZone.z,
+        radius: predatorZone.radius
+      }
+    ];
+
+    // 7. الغابة المليئة بالأشجار + الأحجار والصخور
     const leafMaterials = [];
     const trunkGeo = new THREE.CylinderGeometry(0.35, 0.55, 3.6, 10);
     const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5c3a21 });
@@ -364,6 +772,8 @@
 
       if (Math.hypot(x, z) < lakeRadius + 5) continue;
       if (Math.hypot(x - player.position.x, z - player.position.z) < 5) continue;
+      if (Math.hypot(x - housePos.x, z - housePos.z) < 12.5) continue;
+      if (Math.hypot(x - predatorZone.x, z - predatorZone.z) < predatorZone.radius + 5) continue;
 
       const scale = 0.85 + Math.random() * 0.7;
       const tree = new THREE.Group();
@@ -411,6 +821,8 @@
       }
 
       if (Math.hypot(x - player.position.x, z - player.position.z) < 4) continue;
+      if (Math.hypot(x - housePos.x, z - housePos.z) < 11) continue;
+      if (Math.hypot(x - predatorZone.x, z - predatorZone.z) < predatorZone.radius + 3.5) continue;
 
       const rx = 0.5 + Math.random() * 1.1;
       const ry = 0.4 + Math.random() * 0.8;
@@ -510,13 +922,18 @@
       let fx = presetFrogSpots[i].x;
       let fz = presetFrogSpots[i].z;
 
-      if (!isFarFromOtherFrogs(fx, fz) || colliders.some((c) => Math.hypot(fx - c.x, fz - c.z) < c.r + 1.2)) {
+      if (
+        !isFarFromOtherFrogs(fx, fz) ||
+        Math.hypot(fx - housePos.x, fz - housePos.z) < 10.5 ||
+        colliders.some((c) => Math.hypot(fx - c.x, fz - c.z) < c.r + 1.2)
+      ) {
         for (let tries = 0; tries < 100; tries++) {
           const candX = (Math.random() - 0.5) * 180;
           const candZ = (Math.random() - 0.5) * 180;
           const notOnPlayerStart = Math.hypot(candX - player.position.x, candZ - player.position.z) > 8;
+          const notOnHouse = Math.hypot(candX - housePos.x, candZ - housePos.z) > 11;
           const notBlocked = !colliders.some((c) => Math.hypot(candX - c.x, candZ - c.z) < c.r + 1.2);
-          if (notOnPlayerStart && notBlocked && isFarFromOtherFrogs(candX, candZ)) {
+          if (notOnPlayerStart && notOnHouse && notBlocked && isFarFromOtherFrogs(candX, candZ)) {
             fx = candX;
             fz = candZ;
             break;
@@ -637,7 +1054,6 @@
       };
     }
 
-    // ثعابين طويلة تمشي في خطوط مستقيمة متموجة بين الأشجار والصخور
     const snakes = [
       createRealisticSnake(8, lakeRadius + 7, 0.45),
       createRealisticSnake(-20, lakeRadius + 11, -0.6),
@@ -711,6 +1127,215 @@
         flapSpeed: 0.18 + Math.random() * 0.08,
         phase: Math.random() * 10,
         turnTimer: Math.floor(Math.random() * 120)
+      });
+    }
+
+    // 7.8 إضافة 4 أنواع مختلفة من الحشرات، كل نوع في مكان مختلف تماماً في الغابة
+    const butterflies = [];
+    const bees = [];
+    const dragonflies = [];
+    const beetles = [];
+
+    const butterflyZone = { x: -45, z: -45, radius: 13 };
+    const butterflyColors = [0xf43f5e, 0xfbbf24, 0xa855f7, 0x38bdf8];
+
+    function createButterfly(colorHex) {
+      const group = new THREE.Group();
+      const wingMat = new THREE.MeshStandardMaterial({
+        color: colorHex,
+        roughness: 0.35,
+        side: THREE.DoubleSide
+      });
+      const bodyMat = new THREE.MeshStandardMaterial({ color: 0x1e1b18 });
+
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.02, 0.24, 8), bodyMat);
+      body.rotation.x = Math.PI / 2;
+      group.add(body);
+
+      const wingGeo = new THREE.CircleGeometry(0.18, 10);
+      wingGeo.scale(1.15, 0.8, 1);
+
+      const leftWing = new THREE.Mesh(wingGeo, wingMat);
+      leftWing.position.set(-0.14, 0.02, 0);
+      leftWing.rotation.x = -Math.PI / 2;
+
+      const rightWing = new THREE.Mesh(wingGeo, wingMat);
+      rightWing.position.set(0.14, 0.02, 0);
+      rightWing.rotation.x = -Math.PI / 2;
+
+      group.add(leftWing, rightWing);
+      return { mesh: group, leftWing, rightWing };
+    }
+
+    for (let i = 0; i < 8; i++) {
+      const bf = createButterfly(butterflyColors[i % butterflyColors.length]);
+      const angle = Math.random() * Math.PI * 2;
+      const dist = Math.random() * butterflyZone.radius;
+      const alt = 1.6 + Math.random() * 2.4;
+      bf.mesh.position.set(
+        butterflyZone.x + Math.cos(angle) * dist,
+        alt,
+        butterflyZone.z + Math.sin(angle) * dist
+      );
+      scene.add(bf.mesh);
+      butterflies.push({
+        mesh: bf.mesh,
+        leftWing: bf.leftWing,
+        rightWing: bf.rightWing,
+        baseAlt: alt,
+        yaw: angle,
+        phase: Math.random() * 10
+      });
+    }
+
+    const beeZone = { x: 52, z: 14, radius: 12 };
+
+    function createBee() {
+      const group = new THREE.Group();
+      const yellowMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.4 });
+      const blackMat = new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.4 });
+      const wingMat = new THREE.MeshStandardMaterial({
+        color: 0xe2e8f0,
+        transparent: true,
+        opacity: 0.65,
+        side: THREE.DoubleSide
+      });
+
+      const bodyGeo = new THREE.SphereGeometry(0.13, 10, 10);
+      bodyGeo.scale(0.85, 0.85, 1.45);
+      const body = new THREE.Mesh(bodyGeo, yellowMat);
+      group.add(body);
+
+      const stripe = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.115, 0.08, 10), blackMat);
+      stripe.rotation.x = Math.PI / 2;
+      group.add(stripe);
+
+      const wingGeo = new THREE.PlaneGeometry(0.2, 0.08);
+      const leftWing = new THREE.Mesh(wingGeo, wingMat);
+      leftWing.position.set(-0.12, 0.09, 0);
+      const rightWing = new THREE.Mesh(wingGeo, wingMat);
+      rightWing.position.set(0.12, 0.09, 0);
+
+      group.add(leftWing, rightWing);
+      return { mesh: group, leftWing, rightWing };
+    }
+
+    for (let i = 0; i < 9; i++) {
+      const bee = createBee();
+      const angle = Math.random() * Math.PI * 2;
+      const dist = Math.random() * beeZone.radius;
+      const alt = 1.8 + Math.random() * 2.5;
+      bee.mesh.position.set(
+        beeZone.x + Math.cos(angle) * dist,
+        alt,
+        beeZone.z + Math.sin(angle) * dist
+      );
+      scene.add(bee.mesh);
+      bees.push({
+        mesh: bee.mesh,
+        leftWing: bee.leftWing,
+        rightWing: bee.rightWing,
+        baseAlt: alt,
+        yaw: angle,
+        phase: Math.random() * 10
+      });
+    }
+
+    const dragonflyZone = { x: 0, z: lakeRadius + 6, radius: 13 };
+    const dragonflyColors = [0x06b6d4, 0x10b981, 0x3b82f6];
+
+    function createDragonfly(colorHex) {
+      const group = new THREE.Group();
+      const bodyMat = new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.3 });
+      const wingMat = new THREE.MeshStandardMaterial({
+        color: 0xf0f9ff,
+        transparent: true,
+        opacity: 0.6,
+        side: THREE.DoubleSide
+      });
+
+      const thorax = new THREE.Mesh(new THREE.SphereGeometry(0.08, 10, 10), bodyMat);
+      group.add(thorax);
+
+      const tail = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.015, 0.48, 8), bodyMat);
+      tail.rotation.x = Math.PI / 2;
+      tail.position.z = 0.26;
+      group.add(tail);
+
+      const wingGeo = new THREE.PlaneGeometry(0.46, 0.08);
+      const leftWing = new THREE.Mesh(wingGeo, wingMat);
+      leftWing.position.set(-0.24, 0.03, 0);
+      const rightWing = new THREE.Mesh(wingGeo, wingMat);
+      rightWing.position.set(0.24, 0.03, 0);
+
+      group.add(leftWing, rightWing);
+      return { mesh: group, leftWing, rightWing };
+    }
+
+    for (let i = 0; i < 7; i++) {
+      const df = createDragonfly(dragonflyColors[i % dragonflyColors.length]);
+      const angle = Math.random() * Math.PI * 2;
+      const dist = Math.random() * dragonflyZone.radius;
+      const alt = 1.4 + Math.random() * 2.0;
+      df.mesh.position.set(
+        dragonflyZone.x + Math.cos(angle) * dist,
+        alt,
+        dragonflyZone.z + Math.sin(angle) * dist
+      );
+      scene.add(df.mesh);
+      dragonflies.push({
+        mesh: df.mesh,
+        leftWing: df.leftWing,
+        rightWing: df.rightWing,
+        baseAlt: alt,
+        yaw: angle,
+        phase: Math.random() * 10
+      });
+    }
+
+    const beetleZone = { x: -52, z: 48, radius: 12 };
+    const beetleColors = [0x1e293b, 0x7f1d1d, 0x065f46];
+
+    function createBeetle(colorHex) {
+      const group = new THREE.Group();
+      const shellMat = new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.25, metalness: 0.2 });
+      const legMat = new THREE.MeshStandardMaterial({ color: 0x09090b });
+
+      const shellGeo = new THREE.SphereGeometry(0.24, 12, 10);
+      shellGeo.scale(0.95, 0.65, 1.35);
+      const shell = new THREE.Mesh(shellGeo, shellMat);
+      shell.position.y = 0.16;
+      shell.castShadow = true;
+      group.add(shell);
+
+      const legGeo = new THREE.BoxGeometry(0.04, 0.04, 0.22);
+      for (let side of [-1, 1]) {
+        for (let zOff of [-0.14, 0, 0.14]) {
+          const leg = new THREE.Mesh(legGeo, legMat);
+          leg.position.set(side * 0.22, 0.08, zOff);
+          leg.rotation.z = side * 0.45;
+          group.add(leg);
+        }
+      }
+
+      return group;
+    }
+
+    for (let i = 0; i < 8; i++) {
+      const bMesh = createBeetle(beetleColors[i % beetleColors.length]);
+      const angle = Math.random() * Math.PI * 2;
+      const dist = Math.random() * beetleZone.radius;
+      const bx = beetleZone.x + Math.cos(angle) * dist;
+      const bz = beetleZone.z + Math.sin(angle) * dist;
+      bMesh.position.set(bx, 0, bz);
+      bMesh.rotation.y = angle;
+      scene.add(bMesh);
+      beetles.push({
+        mesh: bMesh,
+        homeX: beetleZone.x,
+        homeZ: beetleZone.z,
+        yaw: angle,
+        timer: i * 25
       });
     }
 
@@ -973,14 +1598,69 @@
     });
 
     function blocked(nx, nz) {
-      return colliders.some((c) => Math.hypot(nx - c.x, nz - c.z) < c.r + 0.45);
+      const pad = 0.45;
+      const hitCircle = colliders.some((c) => Math.hypot(nx - c.x, nz - c.z) < c.r + pad);
+      if (hitCircle) return true;
+
+      return wallBoxes.some(
+        (b) =>
+          nx + pad > b.minX &&
+          nx - pad < b.maxX &&
+          nz + pad > b.minZ &&
+          nz - pad < b.maxZ
+      );
     }
 
-    // 12. حلقة الحركة والطقس والضفادع والثعابين والطيور
+    // 12. حلقة الحركة والطقس والضفادع والثعابين والطيور والحشرات والنمر والأسد
     let animTime = 0;
 
     function loop() {
       requestAnimationFrame(loop);
+
+      // حركة النمر الكبير والأسد الواقعي
+      for (const catObj of bigCats) {
+        catObj.phase += 0.14;
+        catObj.turnTimer++;
+
+        if (catObj.turnTimer > 180) {
+          catObj.turnTimer = 0;
+          const distFromHome = Math.hypot(
+            catObj.rig.mesh.position.x - catObj.homeX,
+            catObj.rig.mesh.position.z - catObj.homeZ
+          );
+          if (distFromHome > catObj.radius * 0.75) {
+            catObj.yaw = Math.atan2(
+              -(catObj.homeX - catObj.rig.mesh.position.x),
+              -(catObj.homeZ - catObj.rig.mesh.position.z)
+            );
+          } else {
+            catObj.yaw += (Math.random() - 0.5) * 1.1;
+          }
+        }
+
+        const dirX = -Math.sin(catObj.yaw);
+        const dirZ = -Math.cos(catObj.yaw);
+        const nx = catObj.rig.mesh.position.x + dirX * catObj.speed;
+        const nz = catObj.rig.mesh.position.z + dirZ * catObj.speed;
+
+        const nearLake = Math.hypot(nx, nz) < lakeRadius + 2.2;
+        if (!blocked(nx, nz) && !nearLake) {
+          catObj.rig.mesh.position.x = nx;
+          catObj.rig.mesh.position.z = nz;
+        } else {
+          catObj.yaw += Math.PI * 0.65;
+          catObj.turnTimer = 0;
+        }
+
+        catObj.rig.mesh.rotation.y = catObj.yaw;
+
+        const stride = Math.sin(catObj.phase) * 0.45;
+        catObj.rig.frontLeftLeg.rotation.x = stride;
+        catObj.rig.frontRightLeg.rotation.x = -stride;
+        catObj.rig.backLeftLeg.rotation.x = -stride;
+        catObj.rig.backRightLeg.rotation.x = stride;
+        catObj.rig.tailPivot.rotation.y = Math.sin(catObj.phase * 0.7) * 0.35;
+      }
 
       // حركة الأسماك داخل البحر
       for (const f of fishes) {
@@ -1059,7 +1739,7 @@
         const nextX = s.head.position.x + dirX * speed;
         const nextZ = s.head.position.z + dirZ * speed;
 
-        const hitsObstacle = colliders.some((c) => Math.hypot(nextX - c.x, nextZ - c.z) < c.r + 0.5);
+        const hitsObstacle = blocked(nextX, nextZ);
         const nearLake = Math.hypot(nextX, nextZ) < lakeRadius + 1.8;
         const outOfBounds = Math.abs(nextX) > 150 || Math.abs(nextZ) > 150;
 
@@ -1131,10 +1811,96 @@
         bird.mesh.position.y = bird.baseAlt + Math.sin(bird.phase * 0.25) * 1.1;
         bird.mesh.rotation.y = bird.yaw;
 
-        // رفرفة الجناحين
         const flapAngle = Math.sin(bird.phase) * 0.65;
         bird.leftWing.rotation.z = flapAngle;
         bird.rightWing.rotation.z = -flapAngle;
+      }
+
+      // حركة الفراشات
+      for (const bf of butterflies) {
+        bf.phase += 0.14;
+        bf.yaw += Math.sin(bf.phase * 0.25) * 0.035;
+        const nx = bf.mesh.position.x - Math.sin(bf.yaw) * 0.045;
+        const nz = bf.mesh.position.z - Math.cos(bf.yaw) * 0.045;
+
+        if (Math.hypot(nx - butterflyZone.x, nz - butterflyZone.z) > butterflyZone.radius) {
+          bf.yaw = Math.atan2(-(butterflyZone.x - bf.mesh.position.x), -(butterflyZone.z - bf.mesh.position.z));
+        } else {
+          bf.mesh.position.x = nx;
+          bf.mesh.position.z = nz;
+        }
+
+        bf.mesh.position.y = bf.baseAlt + Math.sin(bf.phase * 0.6) * 0.35;
+        bf.mesh.rotation.y = bf.yaw;
+        const wingFlap = Math.sin(bf.phase * 3.5) * 0.75;
+        bf.leftWing.rotation.z = wingFlap;
+        bf.rightWing.rotation.z = -wingFlap;
+      }
+
+      // حركة النحل
+      for (const bee of bees) {
+        bee.phase += 0.22;
+        bee.yaw += Math.cos(bee.phase * 0.35) * 0.06;
+        const nx = bee.mesh.position.x - Math.sin(bee.yaw) * 0.075;
+        const nz = bee.mesh.position.z - Math.cos(bee.yaw) * 0.075;
+
+        if (Math.hypot(nx - beeZone.x, nz - beeZone.z) > beeZone.radius) {
+          bee.yaw = Math.atan2(-(beeZone.x - bee.mesh.position.x), -(beeZone.z - bee.mesh.position.z));
+        } else {
+          bee.mesh.position.x = nx;
+          bee.mesh.position.z = nz;
+        }
+
+        bee.mesh.position.y = bee.baseAlt + Math.sin(bee.phase * 1.4) * 0.22;
+        bee.mesh.rotation.y = bee.yaw;
+        const buzz = Math.sin(bee.phase * 7) * 0.85;
+        bee.leftWing.rotation.x = buzz;
+        bee.rightWing.rotation.x = -buzz;
+      }
+
+      // حركة اليعاسيب
+      for (const df of dragonflies) {
+        df.phase += 0.18;
+        df.yaw += Math.sin(df.phase * 0.2) * 0.05;
+        const nx = df.mesh.position.x - Math.sin(df.yaw) * 0.095;
+        const nz = df.mesh.position.z - Math.cos(df.yaw) * 0.095;
+
+        if (Math.hypot(nx - dragonflyZone.x, nz - dragonflyZone.z) > dragonflyZone.radius) {
+          df.yaw = Math.atan2(-(dragonflyZone.x - df.mesh.position.x), -(dragonflyZone.z - df.mesh.position.z));
+        } else {
+          df.mesh.position.x = nx;
+          df.mesh.position.z = nz;
+        }
+
+        df.mesh.position.y = df.baseAlt + Math.cos(df.phase * 0.8) * 0.25;
+        df.mesh.rotation.y = df.yaw;
+        const wingBeat = Math.sin(df.phase * 6) * 0.55;
+        df.leftWing.rotation.x = wingBeat;
+        df.rightWing.rotation.x = -wingBeat;
+      }
+
+      // حركة الخنافس على الأرض
+      for (const bt of beetles) {
+        bt.timer++;
+        if (bt.timer > 110) {
+          bt.timer = 0;
+          if (Math.hypot(bt.mesh.position.x - bt.homeX, bt.mesh.position.z - bt.homeZ) > 10) {
+            bt.yaw = Math.atan2(-(bt.homeX - bt.mesh.position.x), -(bt.homeZ - bt.mesh.position.z));
+          } else {
+            bt.yaw += (Math.random() - 0.5) * 1.2;
+          }
+          bt.mesh.rotation.y = bt.yaw;
+        }
+
+        const nx = bt.mesh.position.x - Math.sin(bt.yaw) * 0.025;
+        const nz = bt.mesh.position.z - Math.cos(bt.yaw) * 0.025;
+        if (Math.hypot(nx - beetleZone.x, nz - beetleZone.z) < beetleZone.radius && !blocked(nx, nz)) {
+          bt.mesh.position.x = nx;
+          bt.mesh.position.z = nz;
+        } else {
+          bt.yaw += Math.PI * 0.7;
+          bt.mesh.rotation.y = bt.yaw;
+        }
       }
 
       // حركة الثلج عند اختيار "ثلج"
@@ -1209,9 +1975,12 @@
         character.rightArm.rotation.x *= 0.8;
       }
 
-      // مستوى الأرض تحت اللاعب
+      // مستوى الأرض تحت اللاعب (أرضية البيت الخشبي أو العشب أو قاع البحيرة)
+      const insideHouseFloor =
+        Math.abs(player.position.x - housePos.x) < houseWidth / 2 - 0.1 &&
+        Math.abs(player.position.z - housePos.z) < houseDepth / 2 - 0.1;
       const distFromCenter = Math.hypot(player.position.x, player.position.z);
-      const groundLevel = distFromCenter < lakeRadius ? -0.3 : 0;
+      const groundLevel = insideHouseFloor ? 0.25 : (distFromCenter < lakeRadius ? -0.3 : 0);
 
       // فيزياء القفز والجاذبية
       player.position.y += velocityY;
@@ -1226,7 +1995,7 @@
       }
 
       // كاميرا تدور يمين/يسار وفوق/تحت حول الشخصية
-      const camDist = 6.5;
+      const camDist = insideHouseFloor ? 4.2 : 6.5;
       const horizDist = Math.cos(camPitch) * camDist;
       const vertDist = Math.sin(camPitch) * camDist;
 
