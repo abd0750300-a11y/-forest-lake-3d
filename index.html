@@ -8,6 +8,64 @@
     * { margin: 0; padding: 0; box-sizing: border-box; touch-action: none; user-select: none; }
     body { overflow: hidden; background: #87ceeb; font-family: sans-serif; }
 
+    /* الشريط العلوي: زر شاشة كاملة + قائمة اختار الطقس */
+    .top-bar {
+      position: fixed;
+      top: 12px;
+      left: 12px;
+      right: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      z-index: 20;
+      pointer-events: none;
+    }
+
+    .top-bar > * {
+      pointer-events: auto;
+    }
+
+    #fsBtn {
+      background: rgba(15, 23, 42, 0.75);
+      color: #fff;
+      border: 1.5px solid rgba(255, 255, 255, 0.75);
+      padding: 8px 14px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: bold;
+      box-shadow: 0 3px 10px rgba(0,0,0,0.3);
+    }
+
+    #fsBtn:active {
+      background: #0284c7;
+    }
+
+    .weather-box {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(15, 23, 42, 0.75);
+      color: #fff;
+      border: 1.5px solid rgba(255, 255, 255, 0.75);
+      padding: 6px 10px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: bold;
+      box-shadow: 0 3px 10px rgba(0,0,0,0.3);
+    }
+
+    #weatherSelect {
+      background: #1e293b;
+      color: #fff;
+      border: 1px solid #94a3b8;
+      border-radius: 6px;
+      padding: 4px 8px;
+      font-size: 13px;
+      font-weight: bold;
+      outline: none;
+    }
+
     /* عصا التحكم الدائرية في اليسار */
     #joyBase {
       position: fixed;
@@ -72,22 +130,24 @@
       background: #22c55e;
       transform: scale(0.95);
     }
-
-    .hint {
-      position: fixed;
-      top: 12px;
-      right: 12px;
-      background: rgba(0, 0, 0, 0.45);
-      color: #fff;
-      padding: 6px 12px;
-      border-radius: 8px;
-      font-size: 12px;
-      z-index: 10;
-    }
   </style>
 </head>
 <body>
-  <div class="hint">اليسار: تحريك | اليمين: ركض وقفز | اسحب الشاشة للدوران</div>
+  <!-- شريط علوي: شاشة كاملة + اختار الطقس -->
+  <div class="top-bar">
+    <button id="fsBtn">شاشة كاملة</button>
+
+    <div class="weather-box">
+      <label for="weatherSelect">اختار:</label>
+      <select id="weatherSelect">
+        <option value="day" selected>نهار</option>
+        <option value="night">ليل</option>
+        <option value="snow">ثلج</option>
+        <option value="fog">ضباب</option>
+        <option value="rain">مطر</option>
+      </select>
+    </div>
+  </div>
 
   <!-- دائرة التحكم في اليسار -->
   <div id="joyBase">
@@ -102,7 +162,7 @@
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <script>
-    // 1. المشهد والسماء
+    // 1. المشهد والسماء والضباب
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x87ceeb);
     scene.fog = new THREE.Fog(0x87ceeb, 45, 190);
@@ -115,56 +175,57 @@
     document.body.appendChild(renderer.domElement);
 
     // 2. الإضاءة
-    scene.add(new THREE.HemisphereLight(0xffffff, 0x2d5a27, 0.9));
+    const hemiLight = new THREE.HemisphereLight(0xffffff, 0x2d5a27, 0.9);
+    scene.add(hemiLight);
+
     const sun = new THREE.DirectionalLight(0xfff7ed, 0.9);
     sun.position.set(50, 100, 40);
     sun.castShadow = true;
     scene.add(sun);
 
-    // 3. أرضية العشب الأخضر الكبيرة
+    // 3. أرضية العشب الأخضر الكبيرة (مفرغة في المنتصف مكان البحيرة)
+    const lakeRadius = 22;
+    const beachOuterRadius = lakeRadius + 3.2;
+
+    const groundMat = new THREE.MeshStandardMaterial({ color: 0x35963e, roughness: 0.9 });
     const ground = new THREE.Mesh(
-      new THREE.PlaneGeometry(400, 400),
-      new THREE.MeshStandardMaterial({ color: 0x35963e, roughness: 0.9 })
+      new THREE.RingGeometry(beachOuterRadius - 0.1, 280, 64),
+      groundMat
     );
     ground.rotation.x = -Math.PI / 2;
     ground.receiveShadow = true;
     scene.add(ground);
 
-    // 4. البحر / البحيرة الصغيرة في وسط الغابة (عند المركز 0,0)
-    const lakeRadius = 22;
-
-    // شاطئ رملي محيط بالبحيرة
+    // 4. البحر / البحيرة في وسط الغابة بمستوى الأرض
     const beach = new THREE.Mesh(
-      new THREE.CircleGeometry(lakeRadius + 3.2, 48),
+      new THREE.RingGeometry(lakeRadius - 0.2, beachOuterRadius, 48),
       new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 1 })
     );
     beach.rotation.x = -Math.PI / 2;
-    beach.position.y = 0.02;
+    beach.position.y = 0.0;
     beach.receiveShadow = true;
     scene.add(beach);
 
-    // قاع البحيرة الداكن
     const lakeBed = new THREE.Mesh(
       new THREE.CircleGeometry(lakeRadius, 48),
       new THREE.MeshStandardMaterial({ color: 0x0c4a6e, roughness: 0.9 })
     );
     lakeBed.rotation.x = -Math.PI / 2;
-    lakeBed.position.y = 0.04;
+    lakeBed.position.y = -0.35;
     scene.add(lakeBed);
 
-    // سطح الماء الأزرق الشفاف
     const water = new THREE.Mesh(
       new THREE.CircleGeometry(lakeRadius, 48),
       new THREE.MeshStandardMaterial({
         color: 0x0ea5e9,
         transparent: true,
-        opacity: 0.65,
+        opacity: 0.62,
         roughness: 0.15,
         metalness: 0.1
       })
     );
     water.rotation.x = -Math.PI / 2;
-    water.position.y = 0.55;
+    water.position.y = 0.01;
     scene.add(water);
 
     // 5. إنشاء الأسماك داخل البحر
@@ -175,17 +236,15 @@
       const fish = new THREE.Group();
       const mat = new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.4 });
 
-      // جسم السمكة
-      const bodyGeo = new THREE.SphereGeometry(0.28, 12, 10);
+      const bodyGeo = new THREE.SphereGeometry(0.26, 12, 10);
       bodyGeo.scale(0.65, 0.85, 1.9);
       const body = new THREE.Mesh(bodyGeo, mat);
       fish.add(body);
 
-      // ذيل السمكة
-      const tailGeo = new THREE.ConeGeometry(0.22, 0.4, 6);
+      const tailGeo = new THREE.ConeGeometry(0.2, 0.38, 6);
       tailGeo.rotateX(Math.PI / 2);
       const tail = new THREE.Mesh(tailGeo, mat);
-      tail.position.z = 0.55;
+      tail.position.z = 0.52;
       fish.add(tail);
 
       return { mesh: fish, tail };
@@ -197,7 +256,7 @@
       const orbitR = 2.5 + Math.random() * (lakeRadius - 4.5);
       const startAngle = Math.random() * Math.PI * 2;
       const speed = (0.008 + Math.random() * 0.015) * (Math.random() > 0.5 ? 1 : -1);
-      const depth = 0.18 + Math.random() * 0.25;
+      const depth = -0.18 + Math.random() * 0.12;
 
       f.mesh.position.set(
         Math.cos(startAngle) * orbitR,
@@ -217,7 +276,7 @@
       });
     }
 
-    // 6. بناء شخصية بشرية 3D بأطراف متحركة (تبدأ على الشاطئ بجانب البحر)
+    // 6. بناء شخصية بشرية 3D بأطراف متحركة
     function createHumanCharacter() {
       const charGroup = new THREE.Group();
 
@@ -288,23 +347,21 @@
 
     const character = createHumanCharacter();
     const player = character.root;
-    player.position.set(0, 0, lakeRadius + 6); // يبدأ اللاعب أمام البحر مباشرة
+    player.position.set(0, 0, lakeRadius + 6);
     scene.add(player);
 
     // 7. الغابة المليئة بالأشجار + الأحجار والصخور
-    const colliders = []; // تشمل جذوع الأشجار والأحجار
+    const colliders = [];
+    const leafMaterials = [];
     const trunkGeo = new THREE.CylinderGeometry(0.35, 0.55, 3.6, 10);
     const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5c3a21 });
     const leafGeo1 = new THREE.ConeGeometry(2.4, 4.5, 10);
     const leafGeo2 = new THREE.ConeGeometry(1.8, 3.6, 10);
-    const leafMat1 = new THREE.MeshStandardMaterial({ color: 0x15803d });
-    const leafMat2 = new THREE.MeshStandardMaterial({ color: 0x166534 });
 
     for (let i = 0; i < 230; i++) {
       const x = (Math.random() - 0.5) * 340;
       const z = (Math.random() - 0.5) * 340;
 
-      // عدم وضع الأشجار داخل البحر أو مكان بداية اللاعب
       if (Math.hypot(x, z) < lakeRadius + 5) continue;
       if (Math.hypot(x - player.position.x, z - player.position.z) < 5) continue;
 
@@ -315,11 +372,15 @@
       trunk.position.y = 1.8;
       trunk.castShadow = true;
 
-      const c1 = new THREE.Mesh(leafGeo1, i % 2 === 0 ? leafMat1 : leafMat2);
+      const mat1 = new THREE.MeshStandardMaterial({ color: 0x15803d });
+      const mat2 = new THREE.MeshStandardMaterial({ color: 0x166534 });
+      leafMaterials.push(mat1, mat2);
+
+      const c1 = new THREE.Mesh(leafGeo1, i % 2 === 0 ? mat1 : mat2);
       c1.position.y = 4.6;
       c1.castShadow = true;
 
-      const c2 = new THREE.Mesh(leafGeo2, i % 2 === 0 ? leafMat2 : leafMat1);
+      const c2 = new THREE.Mesh(leafGeo2, i % 2 === 0 ? mat2 : mat1);
       c2.position.y = 6.8;
       c2.castShadow = true;
 
@@ -339,13 +400,11 @@
     for (let i = 0; i < 95; i++) {
       let x, z;
       if (i < 25) {
-        // 25 حجرة على شاطئ البحيرة
         const a = Math.random() * Math.PI * 2;
         const dist = lakeRadius + 0.5 + Math.random() * 2.5;
         x = Math.cos(a) * dist;
         z = Math.sin(a) * dist;
       } else {
-        // باقي الأحجار موزعة في الغابة
         x = (Math.random() - 0.5) * 330;
         z = (Math.random() - 0.5) * 330;
         if (Math.hypot(x, z) < lakeRadius + 1) continue;
@@ -371,7 +430,136 @@
       }
     }
 
-    // 8. عصا التحكم الدائرية في اليسار (Joystick)
+    // 8. نظام الطقس الحقيقي (نهار، ليل، ثلج، ضباب، مطر)
+    let currentWeather = "day";
+
+    // جزيئات الثلج
+    const snowCount = 1200;
+    const snowPositions = new Float32Array(snowCount * 3);
+    for (let i = 0; i < snowCount; i++) {
+      snowPositions[i * 3] = (Math.random() - 0.5) * 140;
+      snowPositions[i * 3 + 1] = Math.random() * 45;
+      snowPositions[i * 3 + 2] = (Math.random() - 0.5) * 140;
+    }
+    const snowGeo = new THREE.BufferGeometry();
+    snowGeo.setAttribute("position", new THREE.BufferAttribute(snowPositions, 3));
+    const snowMat = new THREE.PointsMaterial({
+      color: 0xffffff,
+      size: 0.45,
+      transparent: true,
+      opacity: 0.9
+    });
+    const snowPoints = new THREE.Points(snowGeo, snowMat);
+    snowPoints.visible = false;
+    scene.add(snowPoints);
+
+    // قطرات المطر
+    const rainCount = 1400;
+    const rainPositions = new Float32Array(rainCount * 3);
+    for (let i = 0; i < rainCount; i++) {
+      rainPositions[i * 3] = (Math.random() - 0.5) * 140;
+      rainPositions[i * 3 + 1] = Math.random() * 45;
+      rainPositions[i * 3 + 2] = (Math.random() - 0.5) * 140;
+    }
+    const rainGeo = new THREE.BufferGeometry();
+    rainGeo.setAttribute("position", new THREE.BufferAttribute(rainPositions, 3));
+    const rainMat = new THREE.PointsMaterial({
+      color: 0xbae6fd,
+      size: 0.25,
+      transparent: true,
+      opacity: 0.75
+    });
+    const rainPoints = new THREE.Points(rainGeo, rainMat);
+    rainPoints.visible = false;
+    scene.add(rainPoints);
+
+    function applyWeather(mode) {
+      currentWeather = mode;
+      snowPoints.visible = false;
+      rainPoints.visible = false;
+
+      if (mode === "day") {
+        scene.background = new THREE.Color(0x87ceeb);
+        scene.fog = new THREE.Fog(0x87ceeb, 45, 190);
+        hemiLight.color.setHex(0xffffff);
+        hemiLight.groundColor.setHex(0x2d5a27);
+        hemiLight.intensity = 0.9;
+        sun.color.setHex(0xfff7ed);
+        sun.intensity = 0.9;
+        groundMat.color.setHex(0x35963e);
+        leafMaterials.forEach((m, idx) => m.color.setHex(idx % 2 === 0 ? 0x15803d : 0x166534));
+      } else if (mode === "night") {
+        scene.background = new THREE.Color(0x070d1f);
+        scene.fog = new THREE.Fog(0x070d1f, 25, 120);
+        hemiLight.color.setHex(0x1e3a8a);
+        hemiLight.groundColor.setHex(0x064e3b);
+        hemiLight.intensity = 0.35;
+        sun.color.setHex(0x60a5fa);
+        sun.intensity = 0.35;
+        groundMat.color.setHex(0x14532d);
+        leafMaterials.forEach((m) => m.color.setHex(0x052e16));
+      } else if (mode === "snow") {
+        scene.background = new THREE.Color(0xcbd5e1);
+        scene.fog = new THREE.Fog(0xcbd5e1, 30, 145);
+        hemiLight.color.setHex(0xf8fafc);
+        hemiLight.groundColor.setHex(0x94a3b8);
+        hemiLight.intensity = 0.95;
+        sun.color.setHex(0xe2e8f0);
+        sun.intensity = 0.7;
+        groundMat.color.setHex(0xf1f5f9); // غطاء ثلجي على الأرض
+        leafMaterials.forEach((m) => m.color.setHex(0xdbeafe)); // ثلج على الأشجار
+        snowPoints.visible = true;
+      } else if (mode === "fog") {
+        scene.background = new THREE.Color(0x94a3b8);
+        scene.fog = new THREE.FogExp2(0x94a3b8, 0.045); // ضباب كثيف
+        hemiLight.color.setHex(0xcbd5e1);
+        hemiLight.groundColor.setHex(0x334155);
+        hemiLight.intensity = 0.7;
+        sun.color.setHex(0xcbd5e1);
+        sun.intensity = 0.4;
+        groundMat.color.setHex(0x2e7d32);
+        leafMaterials.forEach((m, idx) => m.color.setHex(idx % 2 === 0 ? 0x15803d : 0x166534));
+      } else if (mode === "rain") {
+        scene.background = new THREE.Color(0x334155);
+        scene.fog = new THREE.Fog(0x334155, 25, 130);
+        hemiLight.color.setHex(0x64748b);
+        hemiLight.groundColor.setHex(0x1e293b);
+        hemiLight.intensity = 0.55;
+        sun.color.setHex(0x94a3b8);
+        sun.intensity = 0.35;
+        groundMat.color.setHex(0x1f5c28); // عشب داكن مبتل بالمطر
+        leafMaterials.forEach((m) => m.color.setHex(0x14532d));
+        rainPoints.visible = true;
+      }
+    }
+
+    const weatherSelect = document.getElementById("weatherSelect");
+    weatherSelect.addEventListener("change", (e) => {
+      applyWeather(e.target.value);
+    });
+
+    // زر شاشة كاملة
+    const fsBtn = document.getElementById("fsBtn");
+    fsBtn.addEventListener("click", async () => {
+      try {
+        if (!document.fullscreenElement) {
+          await document.documentElement.requestFullscreen();
+          fsBtn.textContent = "خروج من الشاشة الكاملة";
+        } else {
+          await document.exitFullscreen();
+          fsBtn.textContent = "شاشة كاملة";
+        }
+      } catch (err) {
+        // بعض المتصفحات تمنع Fullscreen أو تحد منه، نحدّث النص بأمان
+        fsBtn.textContent = document.fullscreenElement ? "خروج من الشاشة الكاملة" : "شاشة كاملة";
+      }
+    });
+
+    document.addEventListener("fullscreenchange", () => {
+      fsBtn.textContent = document.fullscreenElement ? "خروج من الشاشة الكاملة" : "شاشة كاملة";
+    });
+
+    // 9. عصا التحكم الدائرية في اليسار (Joystick)
     const joyBase = document.getElementById("joyBase");
     const joyStick = document.getElementById("joyStick");
     let joyTouchId = null;
@@ -405,12 +593,28 @@
       joyStick.style.transform = "translate(0px, 0px)";
     }
 
+    // 10. تدوير الكاميرا يمين/يسار وفوق/تحت بالسحب على الشاشة
+    let camYaw = 0;
+    let camPitch = 0.28; // زاوية الميل للأعلى/الأسفل
+    let camTouchId = null;
+    let lastCamX = 0;
+    let lastCamY = 0;
+
     joyBase.addEventListener("touchstart", (e) => {
       e.preventDefault();
       if (joyTouchId === null) {
         const t = e.changedTouches[0];
         joyTouchId = t.identifier;
         updateJoystick(t.clientX, t.clientY);
+      }
+    });
+
+    renderer.domElement.addEventListener("touchstart", (e) => {
+      if (camTouchId === null) {
+        const t = e.changedTouches[0];
+        camTouchId = t.identifier;
+        lastCamX = t.clientX;
+        lastCamY = t.clientY;
       }
     });
 
@@ -421,8 +625,11 @@
           updateJoystick(t.clientX, t.clientY);
         } else if (t.identifier === camTouchId) {
           const deltaX = t.clientX - lastCamX;
+          const deltaY = t.clientY - lastCamY;
           camYaw -= deltaX * 0.008;
+          camPitch = Math.max(-0.35, Math.min(1.15, camPitch + deltaY * 0.006));
           lastCamX = t.clientX;
+          lastCamY = t.clientY;
         }
       }
     });
@@ -435,20 +642,7 @@
       }
     });
 
-    // 9. تدوير الكاميرا بالسحب على الشاشة
-    let camYaw = 0;
-    let camTouchId = null;
-    let lastCamX = 0;
-
-    renderer.domElement.addEventListener("touchstart", (e) => {
-      if (camTouchId === null) {
-        const t = e.changedTouches[0];
-        camTouchId = t.identifier;
-        lastCamX = t.clientX;
-      }
-    });
-
-    // 10. أزرار الركض والقفز في اليمين
+    // 11. أزرار الركض والقفز في اليمين
     const runBtn = document.getElementById("runBtn");
     const jumpBtn = document.getElementById("jumpBtn");
     let isRunning = false;
@@ -501,7 +695,7 @@
       return colliders.some((c) => Math.hypot(nx - c.x, nz - c.z) < c.r + 0.45);
     }
 
-    // 11. حلقة الحركة والرسوم المتحركة
+    // 12. حلقة الحركة والطقس والرسوم المتحركة
     let animTime = 0;
 
     function loop() {
@@ -514,10 +708,38 @@
         const nx = Math.cos(f.angle) * f.orbitR;
         const nz = Math.sin(f.angle) * f.orbitR;
 
-        // توجيه رأس السمكة نحو اتجاه السباحة
         f.mesh.lookAt(nx, f.depth, nz);
-        f.mesh.position.set(nx, f.depth + Math.sin(f.phase * 0.3) * 0.04, nz);
+        f.mesh.position.set(nx, f.depth + Math.sin(f.phase * 0.3) * 0.03, nz);
         f.tail.rotation.y = Math.sin(f.phase) * 0.45;
+      }
+
+      // حركة الثلج عند اختيار "ثلج"
+      if (currentWeather === "snow") {
+        const pos = snowGeo.attributes.position.array;
+        for (let i = 0; i < snowCount; i++) {
+          pos[i * 3] += Math.sin(animTime * 0.2 + i) * 0.02;
+          pos[i * 3 + 1] -= 0.09;
+          if (pos[i * 3 + 1] < 0) {
+            pos[i * 3 + 1] = 40;
+            pos[i * 3] = player.position.x + (Math.random() - 0.5) * 110;
+            pos[i * 3 + 2] = player.position.z + (Math.random() - 0.5) * 110;
+          }
+        }
+        snowGeo.attributes.position.needsUpdate = true;
+      }
+
+      // حركة المطر عند اختيار "مطر"
+      if (currentWeather === "rain") {
+        const pos = rainGeo.attributes.position.array;
+        for (let i = 0; i < rainCount; i++) {
+          pos[i * 3 + 1] -= 0.85;
+          if (pos[i * 3 + 1] < 0) {
+            pos[i * 3 + 1] = 40;
+            pos[i * 3] = player.position.x + (Math.random() - 0.5) * 110;
+            pos[i * 3 + 2] = player.position.z + (Math.random() - 0.5) * 110;
+          }
+        }
+        rainGeo.attributes.position.needsUpdate = true;
       }
 
       let inputX = joyX;
@@ -556,32 +778,40 @@
         character.leftArm.rotation.x = -swing * 0.85;
         character.rightArm.rotation.x = swing * 0.85;
       } else {
+        animTime += 0.05;
         character.leftLeg.rotation.x *= 0.8;
         character.rightLeg.rotation.x *= 0.8;
         character.leftArm.rotation.x *= 0.8;
         character.rightArm.rotation.x *= 0.8;
       }
 
+      // مستوى الأرض تحت اللاعب
+      const distFromCenter = Math.hypot(player.position.x, player.position.z);
+      const groundLevel = distFromCenter < lakeRadius ? -0.3 : 0;
+
       // فيزياء القفز والجاذبية
       player.position.y += velocityY;
-      if (player.position.y > 0) {
+      if (player.position.y > groundLevel) {
         velocityY -= 0.015;
         character.leftArm.rotation.x = -0.5;
         character.rightArm.rotation.x = -0.5;
       } else {
-        player.position.y = 0;
+        player.position.y = groundLevel;
         velocityY = 0;
         isGrounded = true;
       }
 
-      // الكاميرا تتبع اللاعب من الخلف
+      // كاميرا تدور يمين/يسار وفوق/تحت حول الشخصية
       const camDist = 6.5;
+      const horizDist = Math.cos(camPitch) * camDist;
+      const vertDist = Math.sin(camPitch) * camDist;
+
       camera.position.set(
-        player.position.x + Math.sin(camYaw) * camDist,
-        player.position.y + 3.4,
-        player.position.z + Math.cos(camYaw) * camDist
+        player.position.x + Math.sin(camYaw) * horizDist,
+        player.position.y + 1.6 + vertDist,
+        player.position.z + Math.cos(camYaw) * horizDist
       );
-      camera.lookAt(player.position.x, player.position.y + 1.6, player.position.z);
+      camera.lookAt(player.position.x, player.position.y + 1.5, player.position.z);
 
       renderer.render(scene, camera);
     }
