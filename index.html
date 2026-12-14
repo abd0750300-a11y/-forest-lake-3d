@@ -1,0 +1,598 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>غابة 3D - بحيرة وأسماك وأحجار</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; touch-action: none; user-select: none; }
+    body { overflow: hidden; background: #87ceeb; font-family: sans-serif; }
+
+    /* عصا التحكم الدائرية في اليسار */
+    #joyBase {
+      position: fixed;
+      bottom: 24px;
+      left: 24px;
+      width: 110px;
+      height: 110px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.22);
+      border: 2px solid rgba(255, 255, 255, 0.65);
+      z-index: 10;
+    }
+
+    #joyStick {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 44px;
+      height: 44px;
+      margin-left: -22px;
+      margin-top: -22px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.88);
+      box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+      pointer-events: none;
+    }
+
+    /* أزرار الركض والقفز في اليمين */
+    .actions {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      z-index: 10;
+    }
+
+    .actions button {
+      width: 66px;
+      height: 66px;
+      border-radius: 50%;
+      border: 2px solid rgba(255, 255, 255, 0.8);
+      color: #fff;
+      font-size: 16px;
+      font-weight: bold;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.35);
+    }
+
+    #runBtn {
+      background: rgba(234, 88, 12, 0.78);
+    }
+    #runBtn.active {
+      background: #f97316;
+      transform: scale(0.95);
+    }
+
+    #jumpBtn {
+      background: rgba(22, 163, 74, 0.78);
+    }
+    #jumpBtn:active {
+      background: #22c55e;
+      transform: scale(0.95);
+    }
+
+    .hint {
+      position: fixed;
+      top: 12px;
+      right: 12px;
+      background: rgba(0, 0, 0, 0.45);
+      color: #fff;
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-size: 12px;
+      z-index: 10;
+    }
+  </style>
+</head>
+<body>
+  <div class="hint">اليسار: تحريك | اليمين: ركض وقفز | اسحب الشاشة للدوران</div>
+
+  <!-- دائرة التحكم في اليسار -->
+  <div id="joyBase">
+    <div id="joyStick"></div>
+  </div>
+
+  <!-- أزرار الركض والقفز في اليمين -->
+  <div class="actions">
+    <button id="runBtn">ركض</button>
+    <button id="jumpBtn">قفز</button>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script>
+    // 1. المشهد والسماء
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x87ceeb);
+    scene.fog = new THREE.Fog(0x87ceeb, 45, 190);
+
+    const camera = new THREE.PerspectiveCamera(68, innerWidth / innerHeight, 0.1, 400);
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(innerWidth, innerHeight);
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    document.body.appendChild(renderer.domElement);
+
+    // 2. الإضاءة
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x2d5a27, 0.9));
+    const sun = new THREE.DirectionalLight(0xfff7ed, 0.9);
+    sun.position.set(50, 100, 40);
+    sun.castShadow = true;
+    scene.add(sun);
+
+    // 3. أرضية العشب الأخضر الكبيرة
+    const ground = new THREE.Mesh(
+      new THREE.PlaneGeometry(400, 400),
+      new THREE.MeshStandardMaterial({ color: 0x35963e, roughness: 0.9 })
+    );
+    ground.rotation.x = -Math.PI / 2;
+    ground.receiveShadow = true;
+    scene.add(ground);
+
+    // 4. البحر / البحيرة الصغيرة في وسط الغابة (عند المركز 0,0)
+    const lakeRadius = 22;
+
+    // شاطئ رملي محيط بالبحيرة
+    const beach = new THREE.Mesh(
+      new THREE.CircleGeometry(lakeRadius + 3.2, 48),
+      new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 1 })
+    );
+    beach.rotation.x = -Math.PI / 2;
+    beach.position.y = 0.02;
+    beach.receiveShadow = true;
+    scene.add(beach);
+
+    // قاع البحيرة الداكن
+    const lakeBed = new THREE.Mesh(
+      new THREE.CircleGeometry(lakeRadius, 48),
+      new THREE.MeshStandardMaterial({ color: 0x0c4a6e, roughness: 0.9 })
+    );
+    lakeBed.rotation.x = -Math.PI / 2;
+    lakeBed.position.y = 0.04;
+    scene.add(lakeBed);
+
+    // سطح الماء الأزرق الشفاف
+    const water = new THREE.Mesh(
+      new THREE.CircleGeometry(lakeRadius, 48),
+      new THREE.MeshStandardMaterial({
+        color: 0x0ea5e9,
+        transparent: true,
+        opacity: 0.65,
+        roughness: 0.15,
+        metalness: 0.1
+      })
+    );
+    water.rotation.x = -Math.PI / 2;
+    water.position.y = 0.55;
+    scene.add(water);
+
+    // 5. إنشاء الأسماك داخل البحر
+    const fishes = [];
+    const fishColors = [0xff6b35, 0xfacc15, 0xf43f5e, 0x38bdf8, 0xfb923c];
+
+    function createFish(colorHex) {
+      const fish = new THREE.Group();
+      const mat = new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.4 });
+
+      // جسم السمكة
+      const bodyGeo = new THREE.SphereGeometry(0.28, 12, 10);
+      bodyGeo.scale(0.65, 0.85, 1.9);
+      const body = new THREE.Mesh(bodyGeo, mat);
+      fish.add(body);
+
+      // ذيل السمكة
+      const tailGeo = new THREE.ConeGeometry(0.22, 0.4, 6);
+      tailGeo.rotateX(Math.PI / 2);
+      const tail = new THREE.Mesh(tailGeo, mat);
+      tail.position.z = 0.55;
+      fish.add(tail);
+
+      return { mesh: fish, tail };
+    }
+
+    for (let i = 0; i < 38; i++) {
+      const color = fishColors[i % fishColors.length];
+      const f = createFish(color);
+      const orbitR = 2.5 + Math.random() * (lakeRadius - 4.5);
+      const startAngle = Math.random() * Math.PI * 2;
+      const speed = (0.008 + Math.random() * 0.015) * (Math.random() > 0.5 ? 1 : -1);
+      const depth = 0.18 + Math.random() * 0.25;
+
+      f.mesh.position.set(
+        Math.cos(startAngle) * orbitR,
+        depth,
+        Math.sin(startAngle) * orbitR
+      );
+      scene.add(f.mesh);
+
+      fishes.push({
+        mesh: f.mesh,
+        tail: f.tail,
+        orbitR,
+        angle: startAngle,
+        speed,
+        depth,
+        phase: Math.random() * 10
+      });
+    }
+
+    // 6. بناء شخصية بشرية 3D بأطراف متحركة (تبدأ على الشاطئ بجانب البحر)
+    function createHumanCharacter() {
+      const charGroup = new THREE.Group();
+
+      const skinMat = new THREE.MeshStandardMaterial({ color: 0xf1c27d });
+      const hairMat = new THREE.MeshStandardMaterial({ color: 0x2b1b17 });
+      const shirtMat = new THREE.MeshStandardMaterial({ color: 0x1d4ed8 });
+      const pantsMat = new THREE.MeshStandardMaterial({ color: 0x1e293b });
+      const shoeMat = new THREE.MeshStandardMaterial({ color: 0xffffff });
+      const eyeMat = new THREE.MeshStandardMaterial({ color: 0x111111 });
+
+      const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.28, 0.95, 16), shirtMat);
+      torso.position.y = 1.35;
+      torso.castShadow = true;
+      charGroup.add(torso);
+
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.27, 20, 20), skinMat);
+      head.position.y = 2.12;
+      head.castShadow = true;
+      charGroup.add(head);
+
+      const hair = new THREE.Mesh(
+        new THREE.SphereGeometry(0.285, 20, 20, 0, Math.PI * 2, 0, Math.PI * 0.55),
+        hairMat
+      );
+      hair.position.y = 2.15;
+      hair.rotation.x = -0.15;
+      charGroup.add(hair);
+
+      const eyeGeo = new THREE.SphereGeometry(0.035, 8, 8);
+      const leftEye = new THREE.Mesh(eyeGeo, eyeMat);
+      leftEye.position.set(-0.09, 2.14, -0.24);
+      const rightEye = new THREE.Mesh(eyeGeo, eyeMat);
+      rightEye.position.set(0.09, 2.14, -0.24);
+      charGroup.add(leftEye, rightEye);
+
+      function makeLimb(radiusTop, radiusBottom, length, mat, hasShoe = false) {
+        const pivot = new THREE.Group();
+        const mesh = new THREE.Mesh(
+          new THREE.CylinderGeometry(radiusTop, radiusBottom, length, 12),
+          mat
+        );
+        mesh.position.y = -length / 2;
+        mesh.castShadow = true;
+        pivot.add(mesh);
+
+        if (hasShoe) {
+          const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.12, 0.32), shoeMat);
+          shoe.position.set(0, -length - 0.02, -0.05);
+          pivot.add(shoe);
+        }
+        return pivot;
+      }
+
+      const leftArm = makeLimb(0.09, 0.075, 0.78, skinMat);
+      leftArm.position.set(-0.42, 1.75, 0);
+      const rightArm = makeLimb(0.09, 0.075, 0.78, skinMat);
+      rightArm.position.set(0.42, 1.75, 0);
+
+      const leftLeg = makeLimb(0.12, 0.095, 0.85, pantsMat, true);
+      leftLeg.position.set(-0.15, 0.9, 0);
+      const rightLeg = makeLimb(0.12, 0.095, 0.85, pantsMat, true);
+      rightLeg.position.set(0.15, 0.9, 0);
+
+      charGroup.add(leftArm, rightArm, leftLeg, rightLeg);
+
+      return { root: charGroup, leftArm, rightArm, leftLeg, rightLeg };
+    }
+
+    const character = createHumanCharacter();
+    const player = character.root;
+    player.position.set(0, 0, lakeRadius + 6); // يبدأ اللاعب أمام البحر مباشرة
+    scene.add(player);
+
+    // 7. الغابة المليئة بالأشجار + الأحجار والصخور
+    const colliders = []; // تشمل جذوع الأشجار والأحجار
+    const trunkGeo = new THREE.CylinderGeometry(0.35, 0.55, 3.6, 10);
+    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5c3a21 });
+    const leafGeo1 = new THREE.ConeGeometry(2.4, 4.5, 10);
+    const leafGeo2 = new THREE.ConeGeometry(1.8, 3.6, 10);
+    const leafMat1 = new THREE.MeshStandardMaterial({ color: 0x15803d });
+    const leafMat2 = new THREE.MeshStandardMaterial({ color: 0x166534 });
+
+    for (let i = 0; i < 230; i++) {
+      const x = (Math.random() - 0.5) * 340;
+      const z = (Math.random() - 0.5) * 340;
+
+      // عدم وضع الأشجار داخل البحر أو مكان بداية اللاعب
+      if (Math.hypot(x, z) < lakeRadius + 5) continue;
+      if (Math.hypot(x - player.position.x, z - player.position.z) < 5) continue;
+
+      const scale = 0.85 + Math.random() * 0.7;
+      const tree = new THREE.Group();
+
+      const trunk = new THREE.Mesh(trunkGeo, trunkMat);
+      trunk.position.y = 1.8;
+      trunk.castShadow = true;
+
+      const c1 = new THREE.Mesh(leafGeo1, i % 2 === 0 ? leafMat1 : leafMat2);
+      c1.position.y = 4.6;
+      c1.castShadow = true;
+
+      const c2 = new THREE.Mesh(leafGeo2, i % 2 === 0 ? leafMat2 : leafMat1);
+      c2.position.y = 6.8;
+      c2.castShadow = true;
+
+      tree.add(trunk, c1, c2);
+      tree.scale.setScalar(scale);
+      tree.position.set(x, 0, z);
+      scene.add(tree);
+
+      colliders.push({ x, z, r: 0.65 * scale });
+    }
+
+    // إضافة الأحجار والصخور حول الشاطئ وفي الغابة
+    const rockGeo = new THREE.DodecahedronGeometry(1, 0);
+    const rockMat1 = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.85 });
+    const rockMat2 = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.9 });
+
+    for (let i = 0; i < 95; i++) {
+      let x, z;
+      if (i < 25) {
+        // 25 حجرة على شاطئ البحيرة
+        const a = Math.random() * Math.PI * 2;
+        const dist = lakeRadius + 0.5 + Math.random() * 2.5;
+        x = Math.cos(a) * dist;
+        z = Math.sin(a) * dist;
+      } else {
+        // باقي الأحجار موزعة في الغابة
+        x = (Math.random() - 0.5) * 330;
+        z = (Math.random() - 0.5) * 330;
+        if (Math.hypot(x, z) < lakeRadius + 1) continue;
+      }
+
+      if (Math.hypot(x - player.position.x, z - player.position.z) < 4) continue;
+
+      const rx = 0.5 + Math.random() * 1.1;
+      const ry = 0.4 + Math.random() * 0.8;
+      const rz = 0.5 + Math.random() * 1.1;
+
+      const rock = new THREE.Mesh(rockGeo, i % 2 === 0 ? rockMat1 : rockMat2);
+      rock.scale.set(rx, ry, rz);
+      rock.position.set(x, ry * 0.45, z);
+      rock.rotation.set(Math.random(), Math.random() * Math.PI, Math.random());
+      rock.castShadow = true;
+      rock.receiveShadow = true;
+      scene.add(rock);
+
+      const hitRadius = Math.max(rx, rz) * 0.85;
+      if (hitRadius > 0.65) {
+        colliders.push({ x, z, r: hitRadius });
+      }
+    }
+
+    // 8. عصا التحكم الدائرية في اليسار (Joystick)
+    const joyBase = document.getElementById("joyBase");
+    const joyStick = document.getElementById("joyStick");
+    let joyTouchId = null;
+    let joyX = 0;
+    let joyY = 0;
+    const maxRadius = 38;
+
+    function updateJoystick(clientX, clientY) {
+      const rect = joyBase.getBoundingClientRect();
+      const centerX = rect.left + rect.width / 2;
+      const centerY = rect.top + rect.height / 2;
+
+      let dx = clientX - centerX;
+      let dy = clientY - centerY;
+      const dist = Math.hypot(dx, dy);
+
+      if (dist > maxRadius) {
+        dx = (dx / dist) * maxRadius;
+        dy = (dy / dist) * maxRadius;
+      }
+
+      joyStick.style.transform = `translate(${dx}px, ${dy}px)`;
+      joyX = dx / maxRadius;
+      joyY = dy / maxRadius;
+    }
+
+    function resetJoystick() {
+      joyTouchId = null;
+      joyX = 0;
+      joyY = 0;
+      joyStick.style.transform = "translate(0px, 0px)";
+    }
+
+    joyBase.addEventListener("touchstart", (e) => {
+      e.preventDefault();
+      if (joyTouchId === null) {
+        const t = e.changedTouches[0];
+        joyTouchId = t.identifier;
+        updateJoystick(t.clientX, t.clientY);
+      }
+    });
+
+    window.addEventListener("touchmove", (e) => {
+      for (let i = 0; i < e.changedTouches.length; i++) {
+        const t = e.changedTouches[i];
+        if (t.identifier === joyTouchId) {
+          updateJoystick(t.clientX, t.clientY);
+        } else if (t.identifier === camTouchId) {
+          const deltaX = t.clientX - lastCamX;
+          camYaw -= deltaX * 0.008;
+          lastCamX = t.clientX;
+        }
+      }
+    });
+
+    window.addEventListener("touchend", (e) => {
+      for (let i = 0; i < e.changedTouches.length; i++) {
+        const t = e.changedTouches[i];
+        if (t.identifier === joyTouchId) resetJoystick();
+        if (t.identifier === camTouchId) camTouchId = null;
+      }
+    });
+
+    // 9. تدوير الكاميرا بالسحب على الشاشة
+    let camYaw = 0;
+    let camTouchId = null;
+    let lastCamX = 0;
+
+    renderer.domElement.addEventListener("touchstart", (e) => {
+      if (camTouchId === null) {
+        const t = e.changedTouches[0];
+        camTouchId = t.identifier;
+        lastCamX = t.clientX;
+      }
+    });
+
+    // 10. أزرار الركض والقفز في اليمين
+    const runBtn = document.getElementById("runBtn");
+    const jumpBtn = document.getElementById("jumpBtn");
+    let isRunning = false;
+    let velocityY = 0;
+    let isGrounded = true;
+
+    runBtn.addEventListener("touchstart", (e) => {
+      e.preventDefault();
+      isRunning = true;
+      runBtn.classList.add("active");
+    });
+    runBtn.addEventListener("touchend", () => {
+      isRunning = false;
+      runBtn.classList.remove("active");
+    });
+    runBtn.addEventListener("mousedown", () => {
+      isRunning = true;
+      runBtn.classList.add("active");
+    });
+    runBtn.addEventListener("mouseup", () => {
+      isRunning = false;
+      runBtn.classList.remove("active");
+    });
+
+    function triggerJump() {
+      if (isGrounded) {
+        velocityY = 0.28;
+        isGrounded = false;
+      }
+    }
+    jumpBtn.addEventListener("touchstart", (e) => {
+      e.preventDefault();
+      triggerJump();
+    });
+    jumpBtn.addEventListener("mousedown", triggerJump);
+
+    // دعم الكيبورد
+    const keys = {};
+    addEventListener("keydown", (e) => {
+      keys[e.key.toLowerCase()] = true;
+      if (e.key === "Shift") isRunning = true;
+      if (e.code === "Space") triggerJump();
+    });
+    addEventListener("keyup", (e) => {
+      keys[e.key.toLowerCase()] = false;
+      if (e.key === "Shift") isRunning = false;
+    });
+
+    function blocked(nx, nz) {
+      return colliders.some((c) => Math.hypot(nx - c.x, nz - c.z) < c.r + 0.45);
+    }
+
+    // 11. حلقة الحركة والرسوم المتحركة
+    let animTime = 0;
+
+    function loop() {
+      requestAnimationFrame(loop);
+
+      // حركة الأسماك داخل البحر
+      for (const f of fishes) {
+        f.angle += f.speed;
+        f.phase += 0.25;
+        const nx = Math.cos(f.angle) * f.orbitR;
+        const nz = Math.sin(f.angle) * f.orbitR;
+
+        // توجيه رأس السمكة نحو اتجاه السباحة
+        f.mesh.lookAt(nx, f.depth, nz);
+        f.mesh.position.set(nx, f.depth + Math.sin(f.phase * 0.3) * 0.04, nz);
+        f.tail.rotation.y = Math.sin(f.phase) * 0.45;
+      }
+
+      let inputX = joyX;
+      let inputY = joyY;
+      if (keys["a"] || keys["arrowleft"]) inputX = -1;
+      if (keys["d"] || keys["arrowright"]) inputX = 1;
+      if (keys["w"] || keys["arrowup"]) inputY = -1;
+      if (keys["s"] || keys["arrowdown"]) inputY = 1;
+
+      const moveAmount = Math.min(1, Math.hypot(inputX, inputY));
+
+      if (moveAmount > 0.08) {
+        const sin = Math.sin(camYaw);
+        const cos = Math.cos(camYaw);
+
+        const worldDirX = inputX * cos + inputY * sin;
+        const worldDirZ = -inputX * sin + inputY * cos;
+
+        const targetAngle = Math.atan2(-worldDirX, -worldDirZ);
+        let diff = targetAngle - player.rotation.y;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        player.rotation.y += diff * 0.2;
+
+        const speed = (isRunning ? 0.42 : 0.2) * moveAmount;
+        const nx = player.position.x + worldDirX * speed;
+        const nz = player.position.z + worldDirZ * speed;
+
+        if (Math.abs(nx) < 190 && !blocked(nx, player.position.z)) player.position.x = nx;
+        if (Math.abs(nz) < 190 && !blocked(player.position.x, nz)) player.position.z = nz;
+
+        animTime += isRunning ? 0.32 : 0.18;
+        const swing = Math.sin(animTime) * (isRunning ? 0.9 : 0.55);
+        character.leftLeg.rotation.x = swing;
+        character.rightLeg.rotation.x = -swing;
+        character.leftArm.rotation.x = -swing * 0.85;
+        character.rightArm.rotation.x = swing * 0.85;
+      } else {
+        character.leftLeg.rotation.x *= 0.8;
+        character.rightLeg.rotation.x *= 0.8;
+        character.leftArm.rotation.x *= 0.8;
+        character.rightArm.rotation.x *= 0.8;
+      }
+
+      // فيزياء القفز والجاذبية
+      player.position.y += velocityY;
+      if (player.position.y > 0) {
+        velocityY -= 0.015;
+        character.leftArm.rotation.x = -0.5;
+        character.rightArm.rotation.x = -0.5;
+      } else {
+        player.position.y = 0;
+        velocityY = 0;
+        isGrounded = true;
+      }
+
+      // الكاميرا تتبع اللاعب من الخلف
+      const camDist = 6.5;
+      camera.position.set(
+        player.position.x + Math.sin(camYaw) * camDist,
+        player.position.y + 3.4,
+        player.position.z + Math.cos(camYaw) * camDist
+      );
+      camera.lookAt(player.position.x, player.position.y + 1.6, player.position.z);
+
+      renderer.render(scene, camera);
+    }
+
+    addEventListener("resize", () => {
+      camera.aspect = innerWidth / innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(innerWidth, innerHeight);
+    });
+
+    loop();
+  </script>
+</body>
+</html>
